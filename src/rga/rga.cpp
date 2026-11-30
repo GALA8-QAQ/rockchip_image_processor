@@ -2,11 +2,15 @@
 
 namespace image_processor {
 
-Rga::~Rga() {
+Rga::~Rga() { deinit(); }
+
+void Rga::deinit() {
     // Rockchip librga：释放源缓冲的 RGA 导入引用。
     if (source_image.handle) releasebuffer_handle(source_image.handle);
     // Rockchip librga：释放目标缓冲的 RGA 导入引用。
     if (destination_image.handle) releasebuffer_handle(destination_image.handle);
+    source_image = {};
+    destination_image = {};
 }
 
 IM_STATUS Rga::init(const rga_buffer_t& src, const rga_buffer_t& dst) {

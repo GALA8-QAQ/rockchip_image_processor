@@ -4,15 +4,15 @@
 
 1. `init` 填写 Rockchip 配置，提供生成的 mesh，调用 `rk_ispfec_api_init`。
 2. `process` 把输入、输出 DMA-BUF fd 交给 `rk_ispfec_api_process`，返回 SDK 结果。
-3. 销毁时调用 `rk_ispfec_api_deinit`，随后通过 SDK 释放 mesh，关闭导出的 DMA-BUF fd。
+3. `deinit` 调用 `rk_ispfec_api_deinit`，随后通过 SDK 释放 mesh，关闭导出的 DMA-BUF fd；析构调用同一流程。
 
-实例直接持有 SDK 上下文和 `rkfec_buffer`。初始化失败使用同一释放流程，之后可以重试；同一实例由调用方串行使用。
+实例直接持有 SDK 上下文和 `rkfec_buffer`。初始化失败使用同一释放流程，之后可以重试；`deinit` 可重复调用，之后可以重新初始化。同一实例由调用方串行使用。
 
 `FecConfig::input` 和 `output` 各用一个 `ImageLayout` 表达图像布局，包含宽、高和字节行步长；步长为 0 时使用宽度。
 
 ## 初始化时生成 mesh
 
-`Fec::prepareMesh` 为当前实例准备 `mesh_`，失败时由 `init` 统一调用 `release` 回收已取得的资源。
+`Fec::prepareMesh` 为当前实例准备 `mesh_`，失败时由 `init` 统一调用 `deinit` 回收已取得的资源。
 
 ```text
 calcFecMeshSize → 计算网格节点的原图坐标
@@ -32,9 +32,9 @@ calcFecMeshSize → 计算网格节点的原图坐标
 
 mesh 的分配与映射复用 `rk_ispfec_api_vb_alloc`，释放与解除映射复用 `rk_ispfec_api_vb_free`。`rk_ispfec_api_vb_init` 负责发现并打开 FEC 设备，本模块无需指定 DMA heap 路径。
 
-SDK 的 vb 接口使用共享设备 fd。`Fec::init` 在锁内取得一个使用引用，首个使用者调用 `vb_init`；`release` 完成本实例的清理后归还引用，最后一个使用者调用 `vb_deinit`。引用覆盖 mesh 分配到释放的完整过程，包括初始化失败；实例只记录自己是否已取得引用。锁仅用于共享引用的增减及设备打开、关闭。
+SDK 的 vb 接口使用共享设备 fd。`Fec::init` 在锁内取得一个使用引用，首个使用者调用 `vb_init`；`deinit` 完成本实例的清理后归还引用，最后一个使用者调用 `vb_deinit`。引用覆盖 mesh 分配到释放的完整过程，包括初始化失败；实例只记录自己是否已取得引用。锁仅用于共享引用的增减及设备打开、关闭。
 
-`prepareMesh` 直接调用 `vb_alloc`，所有资源清理集中在 `release`。多个实例各自持有使用引用，分配、释放和逐帧处理期间，共享设备 fd 保持有效。
+`prepareMesh` 直接调用 `vb_alloc`，所有资源清理集中在 `deinit`。多个实例各自持有使用引用，分配、释放和逐帧处理期间，共享设备 fd 保持有效。
 
 当前 SDK 的 `vb_free` 将 `rkfec_buffer` 首字段传给 `RKFEC_CMD_BUF_DEL`，因此释放前将 `handle` 填为该缓冲的 `dmabuf_fd`。SDK 释放驱动引用及映射后，调用方仍须关闭导出的 fd。SDK 在 mmap 失败时已填写的部分资源也走这一清理路径。此兼容处理依据 [SDK 分配与释放实现](https://github.com/jwinarske/rkaiq/blob/704c73a6ed53572cbffd712a08347608c110aca0/IspFec/src/rk_ispfec_videobuf.c#L128) 及相同 ioctl ABI 的 [Rockchip 内核实现](https://github.com/rockchip-linux/kernel/blob/77168c8d5ab82399f65a80e9f807b50ba37cf483/drivers/media/platform/rockchip/fec/fec_offline.c#L826)。
 

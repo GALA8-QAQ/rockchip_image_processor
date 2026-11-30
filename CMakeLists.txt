@@ -7,3 +7,4 @@ set(ROCKCHIP_SDK_ROOT
 
 add_subdirectory(src/fec)
 add_subdirectory(src/rga)
+add_subdirectory(src/image_processor)

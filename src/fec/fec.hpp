@@ -46,9 +46,11 @@ public:
     // 失败时输出无效；图像缓冲始终由调用方持有。
     int process(int src_fd, int dst_fd);
 
+    // 结束全部处理后释放上下文和 mesh；可重复调用，之后可以重新初始化。
+    void deinit();
+
 private:
     int prepareMesh(const FecConfig& config);
-    void release();
 
     rk_ispfec_ctx_t* context_ = nullptr;
     rkfec_buffer mesh_ = {};

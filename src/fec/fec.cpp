@@ -28,7 +28,7 @@ static size_t vb_users = 0;
 static bool validNv12(int width, int height, int stride);
 
 Fec::Fec() { mesh_.dmabuf_fd = -1; }
-Fec::~Fec() { release(); }
+Fec::~Fec() { deinit(); }
 
 int Fec::init(const FecConfig& config) {
     if (context_) return -EALREADY;
@@ -72,7 +72,7 @@ int Fec::init(const FecConfig& config) {
             result = -ENOMEM;
         }
     }
-    if (result != 0) release();
+    if (result != 0) deinit();
     return result;
 }
 
@@ -83,7 +83,7 @@ int Fec::process(int src_fd, int dst_fd) {
     return rk_ispfec_api_process(context_, src_fd, dst_fd);
 }
 
-void Fec::release() {
+void Fec::deinit() {
     if (!vb_acquired_) return;
     // libIspFec：销毁 FEC 上下文。
     if (context_) rk_ispfec_api_deinit(context_);
